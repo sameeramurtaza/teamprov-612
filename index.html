@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TeamProv - Virtual Improv Experience</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyBOQ2HXzryvN_VkGrs6XIwwhV0tHHIfwN4",
+  authDomain: "teamprov-5fb6c.firebaseapp.com",
+  projectId: "teamprov-5fb6c",
+  storageBucket: "teamprov-5fb6c.firebasestorage.app",
+  messagingSenderId: "1068769420367",
+  appId: "1:1068769420367:web:76ef9343d46f436cffb63a",
+  measurementId: "G-G9SSKZ1PFJ"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+
+        // Initialize Firebase
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        const database = firebase.database();
+
+        const TeamProvGame = () => {
+          const [gameState, setGameState] = useState('landing');
+          const [roomCode, setRoomCode] = useState('');
+          const [playerName, setPlayerName] = useState('');
+          const [playerId, setPlayerId] = useState('');
+          const [players, setPlayers] = useState([]);
+          const [currentPlayer, setCurrentPlayer] = useState(null);
+          const [selectedCharacter, setSelectedCharacter] = useState(null);
+          const [selectedWord, setSelectedWord] = useState(null);
+          const [selectedScene, setSelectedScene] = useState(null);
+          const [story, setStory] = useState([]);
+          const [currentRound, setCurrentRound] = useState(1);
+          const [timeLeft, setTimeLeft] = useState(480);
+          const [currentTurn, setCurrentTurn] = useState(0);
+          const [facilitatorMessage, setFacilitatorMessage] = useState('');
+          const [storyInput, setStoryInput] = useState('');
+          const [currentTwist, setCurrentTwist] = useState(null);
+          const [currentConstraint, setCurrentConstraint] = useState(null);
+          const [isHost, setIsHost] = useState(false);
+          const qrCodeRef = useRef(null);
+          const roomRef = useRef(null);
+
+          const characters = [
+            "Grandma on a motorcycle", "Pirate dentist", "Alien barista", "Nervous superhero",
+            "Talking cat", "Zookeeper", "Chef that makes everything out of cheese", "Toddler CEO",
+            "Taxi driver who drives a limo", "Onion farmer", "Giraffe veterinarian", "Robot",
+            "Accountant", "Blimp pilot", "Plumber", "Ghost of Elvis"
+          ];
+
+          const randomWords = [
+            "Sandwich", "Volcano", "Glitter", "Lost sock", "Pickle", "Umbrella", "Secret potion",
+            "Pogo stick", "Karaoke", "Disco ball", "I ❤️ NY t-shirt", "Diet coke", "Deodorant",
+            "Waffle maker", "Construction hat", "XXXL pizza", "Haunted microphone"
+          ];
+
+          const scenes = [
+            "Haunted office", "Elementary school science fair", "Lost at the zoo", "New York at Christmas",
+            "Renaissance fair", "Airport during a snowstorm", "Amusement park after closing time",
+            "Space station malfunction", "Mountain cabin in a thunderstorm", "Farmer's market",
+            "Subway train", "Aquarium after dark", "Grocery store power outage", "School picture day",
+            "TV game show", "New York City marathon", "Olympics"
+          ];
+
+          const twists = [
+            "Someone turns into a chicken", "Time portal opens up", "Two characters switch bodies",
+            "A celebrity suddenly arrives", "The floor is lava", "Someone finds a treasure map",
+            "A loud alarm goes off", "Someone reveals they are an undercover agent",
+            "Everyone must rhyme for a round", "Everyone realizes they're in a dream",
+            "Someone discovers they have an evil twin", "A secret door appears",
+            "Someone can only speak in questions", "The story jumps 10 years in the future"
+          ];
+
+          const constraints = [
+            "One person can only speak in questions", "One person can only use one-syllable words",
+            "One person must repeat the last word of every sentence", "One person must sing their lines",
+            "One person has to have sentences that start alphabetically", "One person has to speak in slow motion",
+            "One person can only speak using sound effects", "One player can only whisper",
+            "One person can only talk about food", "One person must begin every sentence with 'Actually…'",
+            "One person can only speak in metaphors", "No one can say 'yes' or 'no'",
+            "Each player has to incorporate an object nearby in their sentence"
+          ];
+
+          const generateRoomCode = () => {
+            return Math.random().toString(36).substring(2, 8).toUpperCase();
+          };
+
+          const generatePlayerId = () => {
+            return 'player_' + Math.random().toString(36).substring(2, 11);
+          };
+
+          const generateQRCode = (code) => {
+            if (qrCodeRef.current) {
+              qrCodeRef.current.innerHTML = '';
+              const qrcode = new QRCode(qrCodeRef.current, {
+                text: `${window.location.origin}${window.location.pathname}?room=${code}`,
+                width: 200,
+                height: 200,
+                colorDark: '#7c3aed',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.H
+              });
+            }
+          };
+
+          const createRoom = async () => {
+            const code = generateRoomCode();
+            const id = generatePlayerId();
+            setRoomCode(code);
+            setPlayerId(id);
+            setIsHost(true);
+            
+            // Create room in Firebase
+            const newRoom = {
+              roomCode: code,
+              createdAt: Date.now(),
+              gameState: 'lobby',
+              players: {
+                [id]: {
+                  name: playerName,
+                  character: null,
+                  word: null,
+                  isHost: true,
+                  joinedAt: Date.now()
+                }
+              },
+              story: [],
+              currentRound: 1,
+              currentTurn: 0,
+              facilitatorMessage: `Welcome to TeamProv! Room code: ${code}. Share this code with your team members so they can join!`
+            };
+
+            await database.ref(`rooms/${code}`).set(newRoom);
+            roomRef.current = code;
+            setGameState('lobby');
+            setTimeout(() => generateQRCode(code), 100);
+          };
+
+          const joinRoom = async () => {
+            if (!roomCode || !playerName) return;
+            
+            const id = generatePlayerId();
+            setPlayerId(id);
+            
+            // Check if room exists
+            const roomSnapshot = await database.ref(`rooms/${roomCode}`).once('value');
+            if (!roomSnapshot.exists()) {
+              alert('Room not found! Please check the room code.');
+              return;
+            }
+
+            const roomData = roomSnapshot.val();
+            const playerCount = Object.keys(roomData.players || {}).length;
+            
+            if (playerCount >= 8) {
+              alert('Room is full! Maximum 8 players allowed.');
+              return;
+            }
+
+            // Add player to room
+            await database.ref(`rooms/${roomCode}/players/${id}`).set({
+              name: playerName,
+              character: null,
+              word: null,
+              isHost: false,
+              joinedAt: Date.now()
+            });
+
+            await database.ref(`rooms/${roomCode}/facilitatorMessage`).set(
+              `${playerName} has joined! Total players: ${playerCount + 1}`
+            );
+
+            roomRef.current = roomCode;
+            setGameState('lobby');
+            setTimeout(() => generateQRCode(roomCode), 100);
+          };
+
+          const selectCharacter = async (char) => {
+            setSelectedCharacter(char);
+          };
+
+          const selectWord = async (word) => {
+            setSelectedWord(word);
+          };
+
+          const confirmSelection = async () => {
+            if (selectedCharacter && selectedWord && playerId && roomCode) {
+              await database.ref(`rooms/${roomCode}/players/${playerId}`).update({
+                character: selectedCharacter,
+                word: selectedWord
+              });
+              
+              await database.ref(`rooms/${roomCode}/facilitatorMessage`).set(
+                `Great choice, ${playerName}! You'll be playing as: ${selectedCharacter} with the word: ${selectedWord}`
+              );
+            }
+          };
+
+          const startCharacterSelection = async () => {
+            if (!isHost) return;
+            
+            await database.ref(`rooms/${roomCode}`).update({
+              gameState: 'characterSelect',
+              facilitatorMessage: "Time to pick your characters and random words! Each player must select one character and one word to use in the story."
+            });
+          };
+
+          const startGame = async () => {
+            if (!isHost) return;
+            
+            const scene = scenes[Math.floor(Math.random() * scenes.length)];
+            const playersList = Object.values(players);
+            
+            await database.ref(`rooms/${roomCode}`).update({
+              gameState: 'playing',
+              selectedScene: scene,
+              currentRound: 1,
+              timeLeft: 480,
+              currentTurn: 0,
+              facilitatorMessage: `Round 1: Building the Story! Scene: ${scene}. ${playersList[0]?.name}, you're up first! Add 2 sentences using your character (${playersList[0]?.character}) and word (${playersList[0]?.word}).`
+            });
+          };
+
+          const submitStory = async () => {
+            if (!storyInput.trim() || !roomCode) return;
+            
+            const newEntry = {
+              player: playerName,
+              playerId: playerId,
+              text: storyInput,
+              round: currentRound,
+              timestamp: Date.now()
+            };
+
+            // Add story entry
+            const storyRef = database.ref(`rooms/${roomCode}/story`);
+            await storyRef.push(newEntry);
+            
+            setStoryInput('');
+            
+            // Update turn
+            const playersList = Object.values(players);
+            const nextTurn = (currentTurn + 1) % playersList.length;
+            
+            await database.ref(`rooms/${roomCode}`).update({
+              currentTurn: nextTurn,
+              facilitatorMessage: `Nice! ${playersList[nextTurn]?.name}, your turn! Build on the story.`
+            });
+
+            // Check if round should advance
+            if (nextTurn === 0 && currentRound === 1 && isHost) {
+              setTimeout(() => introduceTwist(), 1000);
+            }
+          };
+
+          const introduceTwist = async () => {
+            if (!isHost) return;
+            
+            const twist = twists[Math.floor(Math.random() * twists.length)];
+            
+            await database.ref(`rooms/${roomCode}`).update({
+              currentRound: 2,
+              currentTwist: twist,
+              gameState: 'twist',
+              facilitatorMessage: `PLOT TWIST! ${twist}. Continue the story incorporating this twist!`
+            });
+
+            setTimeout(async () => {
+              await database.ref(`rooms/${roomCode}`).update({
+                gameState: 'playing'
+              });
+            }, 5000);
+          };
+
+          const startFinale = async () => {
+            if (!isHost) return;
+            
+            const constraint = constraints[Math.floor(Math.random() * constraints.length)];
+            
+            await database.ref(`rooms/${roomCode}`).update({
+              currentRound: 3,
+              currentConstraint: constraint,
+              gameState: 'finale',
+              facilitatorMessage: `Round 3: The Grand Finale! Constraint: ${constraint}. Wrap up the story in an epic way!`
+            });
+          };
+
+          const endGame = async () => {
+            if (!isHost) return;
+            
+            await database.ref(`rooms/${roomCode}`).update({
+              gameState: 'debrief',
+              facilitatorMessage: "Amazing work, team! You've created a masterpiece of improvisation. Let's reflect on the experience!"
+            });
+          };
+
+          // Listen to room changes
+          useEffect(() => {
+            if (!roomCode) return;
+
+            const roomReference = database.ref(`rooms/${roomCode}`);
+            
+            const handleRoomUpdate = (snapshot) => {
+              const data = snapshot.val();
+              if (!data) return;
+
+              // Update local state from Firebase
+              if (data.players) {
+                const playersList = Object.entries(data.players).map(([id, player]) => ({
+                  id,
+                  ...player
+                }));
+                setPlayers(playersList);
+              }
+
+              if (data.story) {
+                const storyList = Object.values(data.story);
+                setStory(storyList);
+              }
+
+              if (data.gameState) setGameState(data.gameState);
+              if (data.facilitatorMessage) setFacilitatorMessage(data.facilitatorMessage);
+              if (data.currentRound) setCurrentRound(data.currentRound);
+              if (data.currentTurn !== undefined) setCurrentTurn(data.currentTurn);
+              if (data.selectedScene) setSelectedScene(data.selectedScene);
+              if (data.currentTwist) setCurrentTwist(data.currentTwist);
+              if (data.currentConstraint) setCurrentConstraint(data.currentConstraint);
+              if (data.timeLeft !== undefined) setTimeLeft(data.timeLeft);
+            };
+
+            roomReference.on('value', handleRoomUpdate);
+
+            return () => {
+              roomReference.off('value', handleRoomUpdate);
+            };
+          }, [roomCode]);
+
+          // Timer logic
+          useEffect(() => {
+            if (gameState === 'playing' && timeLeft > 0 && isHost && roomCode) {
+              const timer = setTimeout(() => {
+                database.ref(`rooms/${roomCode}`).update({
+                  timeLeft: timeLeft - 1
+                });
+              }, 1000);
+              return () => clearTimeout(timer);
+            }
+          }, [timeLeft, gameState, isHost, roomCode]);
+
+          // Check URL for room code
+          useEffect(() => {
+            const params = new URLSearchParams(window.location.search);
+            const room = params.get('room');
+            if (room) {
+              setRoomCode(room);
+            }
+          }, []);
+
+          // Cleanup on unmount
+          useEffect(() => {
+            return () => {
+              if (roomCode && playerId) {
+                database.ref(`rooms/${roomCode}/players/${playerId}`).remove();
+              }
+            };
+          }, []);
+
+          const Icon = ({ type, className }) => {
+            const icons = {
+              sparkles: <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg>,
+              play: <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
+              users: <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>,
+              userPlus: <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg>,
+              clock: <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
+              message: <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>,
+              zap: <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+            };
+            return icons[type] || null;
+          };
+
+          if (gameState === 'landing') {
+            return (
+              <div className="min-h-screen bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400 flex items-center justify-center p-4">
+                <main className="bg-white rounded-3xl shadow-2xl p-8 max-w-2xl w-full">
+                  <div className="text-center mb-8">
+                    <div className="flex justify-center mb-4" aria-hidden="true">
+                      <Icon type="sparkles" className="w-16 h-16 text-purple-600" />
+                    </div>
+                    <h1 className="text-5xl font-bold text-gray-800 mb-2">TeamProv</h1>
+                    <p className="text-xl text-gray-600">Virtual Improv Storytelling Experience</p>
+                  </div>
+                  
+                  <section className="bg-purple-50 rounded-xl p-6 mb-6" aria-labelledby="how-to-play">
+                    <h2 id="how-to-play" className="text-2xl font-bold text-purple-800 mb-3">How to Play</h2>
+                    <ul className="space-y-2 text-gray-700">
+                      <li className="flex items-start">
+                        <span className="text-purple-600 mr-2" aria-hidden="true">•</span>
+                        <span>5-8 players collaborate to build a hilarious story</span>
+                      </li>
+                      <li className="flex items-start">
+                        <span className="text-purple-600 mr-2" aria-hidden="true">•</span>
+                        <span>Pick characters and random words to use in the story</span>
+                      </li>
+                      <li className="flex items-start">
+                        <span className="text-purple-600 mr-2" aria-hidden="true">•</span>
+                        <span>Add 2 sentences per turn, building on others' ideas</span>
+                      </li>
+                      <li className="flex items-start">
+                        <span className="text-purple-600 mr-2" aria-hidden="true">•</span>
+                        <span>Navigate plot twists and creative constraints</span>
+                      </li>
+                      <li className="flex items-start">
+                        <span className="text-purple-600 mr-2" aria-hidden="true">•</span>
+                        <span>25 minutes of creativity, laughter, and teamwork!</span>
+                      </li>
+                    </ul>
+                  </section>
+
+                  <form className="space-y-4">
+                    <div>
+                      <label htmlFor="player-name" className="sr-only">Enter your name</label>
+                      <input
+                        id="player-name"
+                        type="text"
+                        placeholder="Enter your name"
+                        value={playerName}
+                        onChange={(e) => setPlayerName(e.target.value)}
+                        className="w-full px-4 py-3 border-2 border-purple-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                        required
+                        aria-required="true"
+                      />
+                    </div>
+                    
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (playerName) {
+                          createRoom();
+                        }
+                      }}
+                      className="w-full bg-purple-600 text-white py-4 rounded-xl font-bold text-lg hover:bg-purple-700 focus:outline-none focus:ring-4 focus:ring-purple-300 transition flex items-center justify-center"
+                      aria-label="Create new game room"
+                    >
+                      <Icon type="play" className="w-5 h-5 mr-2" />
+                      <span>Create New Room</span>
+                    </button>
+
+                    <div className="flex gap-2">
+                      <div className="flex-1">
+                        <label htmlFor="room-code" className="sr-only">Enter room code</label>
+                        <input
+                          id="room-code"
+                          type="text"
+                          placeholder="Enter room code"
+                          value={roomCode}
+                          onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                          className="w-full px-4 py-3 border-2 border-purple-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                          aria-label="Room code"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (playerName && roomCode) {
+                            joinRoom();
+                          }
+                        }}
+                        className="bg-pink-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-pink-700 focus:outline-none focus:ring-4 focus:ring-pink-300 transition"
+                        aria-label="Join existing room"
+                      >
+                        Join
+                      </button>
+                    </div>
+                  </form>
+                </main>
+              </div>
+            );
+          }
+
+          if (gameState === 'lobby') {
+            return (
+              <div className="min-h-screen bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400 p-4">
+                <main className="max-w-4xl mx-auto">
+                  <div className="bg-white rounded-3xl shadow-2xl p-8">
+                    <header className="text-center mb-6">
+                      <h1 className="text-4xl font-bold text-gray-800 mb-2">Room: {roomCode}</h1>
+                      <p className="text-gray-600">Share this code with your team!</p>
+                    </header>
+
+                    <div className="bg-purple-100 rounded-xl p-6 mb-6" role="status" aria-live="polite">
+                      <div className="flex items-start">
+                        <Icon type="message" className="w-6 h-6 text-purple-600 mr-3 mt-1 flex-shrink-0" />
+                        <p className="text-gray-800">{facilitatorMessage}</p>
+                      </div>
+                    </div>
+
+                    <section className="bg-gray-50 rounded-xl p-6 mb-6 text-center" aria-labelledby="qr-code-heading">
+                      <h2 id="qr-code-heading" className="text-xl font-bold text-gray-800 mb-4">Scan to Join</h2>
+                      <div ref={qrCodeRef} className="flex justify-center mb-2" aria-label={`QR code for room ${roomCode}`}></div>
+                      <p className="text-sm text-gray-600">Scan this QR code to join the room instantly</p>
+                    </section>
+
+                    <section className="bg-gray-50 rounded-xl p-6 mb-6" aria-labelledby="players-heading">
+                      <h2 id="players-heading" className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <Icon type="users" className="w-5 h-5 mr-2" />
+                        <span>Players ({players.length})</span>
+                      </h2>
+                      <ul className="grid grid-cols-2 gap-3">
+                        {players.map((player, idx) => (
+                          <li key={player.id} className="bg-white p-3 rounded-lg shadow flex items-center">
+                            <div className="w-10 h-10 bg-purple-500 rounded-full flex items-center justify-center text-white font-bold mr-3" aria-hidden="true">
+                              {player.name[0]}
+                            </div>
+                            <span className="font-semibold">{player.name}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+
+                    <div className="space-y-3">
+                      {isHost && players.length >= 5 && (
+                        <button
+                          onClick={startCharacterSelection}
+                          className="w-full bg-purple-600 text-white py-4 rounded-xl font-bold text-lg hover:bg-purple-700 focus:outline-none focus:ring-4 focus:ring-purple-300 transition flex items-center justify-center"
+                          aria-label="Start the game"
+                        >
+                          <Icon type="play" className="w-5 h-5 mr-2" />
+                          <span>Start Game</span>
+                        </button>
+                      )}
+                      {players.length < 5 && (
+                        <p className="text-center text-gray-600" role="status">Need at least 5 players to start</p>
+                      )}
+                      {!isHost && (
+                        <p className="text-center text-gray-600" role="status">Waiting for host to start the game...</p>
+                      )}
+                    </div>
+                  </div>
+                </main>
+              </div>
+            );
+          }
+
+          if (gameState === 'characterSelect') {
+            return (
+              <div className="min-h-screen bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400 p-4">
+                <main className="max-w-6xl mx-auto">
+                  <div className="bg-white rounded-3xl shadow-2xl p-8">
+                    <div className="bg-purple-100 rounded-xl p-6 mb-6" role="status" aria-live="polite">
+                      <div className="flex items-start">
+                        <Icon type="message" className="w-6 h-6 text-purple-600 mr-3 mt-1 flex-shrink-0" />
+                        <p className="text-gray-800">{facilitatorMessage}</p>
+                      </div>
+                    </div>
+
+                    <div className="grid md:grid-cols-2 gap-6 mb-6">
+                      <section aria-labelledby="character-heading">
+                        <h2 id="character-heading" className="text-2xl font-bold text-gray-800 mb-4">Pick Your Character</h2>
+                        <div className="grid grid-cols-2 gap-2 max-h-96 overflow-y-auto" role="group" aria-labelledby="character-heading">
+                          {characters.map((char, idx) => {
+                            const isSelected = selectedCharacter === char;
+                            const isTaken = players.some(p => p.character === char && p.id !== playerId);
+                            
+                            return (
+                              <button
+                                key={idx}
+                                onClick={() => !isTaken && selectCharacter(char)}
+                                disabled={isTaken}
+                                className={`p-3 rounded-lg text-sm font-semibold transition focus:outline-none focus:ring-4 ${
+                                  isSelected
+                                    ? 'bg-purple-600 text-white focus:ring-purple-300'
+                                    : isTaken
+                                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                    : 'bg-gray-100 text-gray-800 hover:bg-purple-100 focus:ring-purple-200'
+                                }`}
+                                aria-pressed={isSelected}
+                                aria-label={`Select character: ${char}`}
+                              >
+                                {char} {isTaken && '(Taken)'}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+
+                      <section aria-labelledby="word-heading">
+                        <h2 id="word-heading" className="text-2xl font-bold text-gray-800 mb-4">Pick Your Random Word</h2>
+                        <div className="grid grid-cols-2 gap-2 max-h-96 overflow-y-auto" role="group" aria-labelledby="word-heading">
+                          {randomWords.map((word, idx) => {
+                            const isSelected = selectedWord === word;
+                            const isTaken = players.some(p => p.word === word && p.id !== playerId);
+                            
+                            return (
+                              <button
+                                key={idx}
+                                onClick={() => !isTaken && selectWord(word)}
+                                disabled={isTaken}
+                                className={`p-3 rounded-lg text-sm font-semibold transition focus:outline-none focus:ring-4 ${
+                                  isSelected
+                                    ? 'bg-pink-600 text-white focus:ring-pink-300'
+                                    : isTaken
+                                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                    : 'bg-gray-100 text-gray-800 hover:bg-pink-100 focus:ring-pink-200'
+                                }`}
+                                aria-pressed={isSelected}
+                                aria-label={`Select word: ${word}`}
+                              >
+                                {word} {isTaken && '(Taken)'}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    </div>
+
+                    {selectedCharacter && selectedWord && (
+                      <div className="bg-green-50 border-2 border-green-300 rounded-xl p-4 mb-4" role="status" aria-live="polite">
+                        <p className="text-center text-green-800 font-semibold">
+                          You selected: {selectedCharacter} with {selectedWord}
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="flex gap-3">
+                      <button
+                        onClick={confirmSelection}
+                        disabled={!selectedCharacter || !selectedWord}
+                        className="flex-1 bg-purple-600 text-white py-4 rounded-xl font-bold text-lg hover:bg-purple-700 focus:outline-none focus:ring-4 focus:ring-purple-300 transition disabled:bg-gray-300 disabled:cursor-not-allowed"
+                        aria-label="Confirm your character and word selection"
+                      >
+                        Confirm Selection
+                      </button>
+                      {isHost && (
+                        <button
+                          onClick={startGame}
+                          className="flex-1 bg-green-600 text-white py-4 rounded-xl font-bold text-lg hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-green-300 transition flex items-center justify-center"
+                          aria-label="Begin creating the story"
+                        >
+                          <Icon type="zap" className="w-5 h-5 mr-2" />
+                          <span>Begin Story!</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Show all player selections */}
+                    <div className="mt-6 bg-gray-50 rounded-xl p-4">
+                      <h3 className="font-bold text-gray-800 mb-2">Player Selections:</h3>
+                      <ul className="space-y-2">
+                        {players.map((player) => (
+                          <li key={player.id} className="text-sm">
+                            <span className="font-semibold">{player.name}:</span> 
+                            {player.character && player.word 
+                              ? ` ${player.character} with ${player.word} ✓`
+                              : ' Selecting...'}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </main>
+              </div>
+            );
+          }
+
+          if (gameState === 'playing' || gameState === 'twist' || gameState === 'finale') {
+            const currentPlayerData = players[currentTurn];
+            const isMyTurn = currentPlayerData?.id === playerId;
+
+            return (
+              <div className="min-h-screen bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400 p-4">
+                <main className="max-w-6xl mx-auto">
+                  <div className="bg-white rounded-3xl shadow-2xl p-8">
+                    <header className="flex justify-between items-center mb-6">
+                      <div>
+                        <h1 className="text-3xl font-bold text-gray-800">
+                          Round {currentRound}: {currentRound === 1 ? 'Building' : currentRound === 2 ? 'The Twist' : 'Grand Finale'}
+                        </h1>
+                        <p className="text-gray-600">Scene: {selectedScene}</p>
+                        {isMyTurn && (
+                          <p className="text-green-600 font-bold mt-2">It's your turn!</p>
+                        )}
+                      </div>
+                      <div className="flex items-center bg-purple-100 px-4 py-2 rounded-lg" role="timer" aria-live="polite" aria-atomic="true">
+                        <Icon type="clock" className="w-5 h-5 text-purple-600 mr-2" />
+                        <span className="font-bold text-purple-800" aria-label={`Time remaining: ${Math.floor(timeLeft / 60)} minutes ${timeLeft % 60} seconds`}>
+                          {Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}
+                        </span>
+                      </div>
+                    </header>
+
+                    {gameState === 'twist' && (
+                      <div className="bg-orange-100 border-4 border-orange-400 rounded-xl p-6 mb-6" role="alert" aria-live="assertive">
+                        <h2 className="text-2xl font-bold text-orange-800 mb-2">🌟 PLOT TWIST! 🌟</h2>
+                        <p className="text-xl text-orange-900">{currentTwist}</p>
+                      </div>
+                    )}
+
+                    {currentConstraint && (
+                      <div className="bg-blue-100 border-2 border-blue-400 rounded-xl p-4 mb-6" role="note">
+                        <h3 className="font-bold text-blue-800">Constraint: {currentConstraint}</h3>
+                      </div>
+                    )}
+
+                    <div className="bg-purple-100 rounded-xl p-6 mb-6" role="status" aria-live="polite">
+                      <div className="flex items-start">
+                        <Icon type="message" className="w-6 h-6 text-purple-600 mr-3 mt-1 flex-shrink-0" />
+                        <p className="text-gray-800">{facilitatorMessage}</p>
+                      </div>
+                    </div>
+
+                    <section className="bg-gray-50 rounded-xl p-6 mb-6 max-h-96 overflow-y-auto" aria-labelledby="story-heading">
+                      <h2 id="story-heading" className="text-xl font-bold text-gray-800 mb-4">The Story So Far...</h2>
+                      {story.length === 0 ? (
+                        <p className="text-gray-500 italic">The story begins...</p>
+                      ) : (
+                        <ul className="space-y-4">
+                          {story.map((entry, idx) => (
+                            <li key={idx} className="bg-white p-4 rounded-lg shadow">
+                              <p className="font-semibold text-purple-600 mb-1">{entry.player}:</p>
+                              <p className="text-gray-800">{entry.text}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+
+                    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (isMyTurn) submitStory(); }}>
+                      <div>
+                        <label htmlFor="story-input" className="sr-only">Add your 2 sentences to the story</label>
+                        <textarea
+                          id="story-input"
+                          value={storyInput}
+                          onChange={(e) => setStoryInput(e.target.value)}
+                          placeholder={isMyTurn ? "Add your 2 sentences to the story..." : "Wait for your turn..."}
+                          disabled={!isMyTurn}
+                          className="w-full px-4 py-3 border-2 border-purple-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 h-24 resize-none disabled:bg-gray-100"
+                          aria-describedby="story-instructions"
+                        />
+                        <span id="story-instructions" className="sr-only">Enter two sentences to continue the story</span>
+                      </div>
+                      <div className="flex gap-3 flex-wrap">
+                        <button
+                          type="submit"
+                          disabled={!isMyTurn}
+                          className="flex-1 min-w-[200px] bg-purple-600 text-white py-4 rounded-xl font-bold hover:bg-purple-700 focus:outline-none focus:ring-4 focus:ring-purple-300 transition disabled:bg-gray-300 disabled:cursor-not-allowed"
+                          aria-label="Submit your story contribution"
+                        >
+                          Submit Story
+                        </button>
+                        {isHost && currentRound === 1 && story.length >= players.length && (
+                          <button
+                            type="button"
+                            onClick={introduceTwist}
+                            className="flex-1 min-w-[200px] bg-orange-600 text-white py-4 rounded-xl font-bold hover:bg-orange-700 focus:outline-none focus:ring-4 focus:ring-orange-300 transition"
+                            aria-label="Introduce a plot twist"
+                          >
+                            Introduce Twist
+                          </button>
+                        )}
+                        {isHost && currentRound === 2 && story.length >= players.length * 2 && (
+                          <button
+                            type="button"
+                            onClick={startFinale}
+                            className="flex-1 min-w-[200px] bg-blue-600 text-white py-4 rounded-xl font-bold hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300 transition"
+                            aria-label="Start the grand finale round"
+                          >
+                            Start Finale
+                          </button>
+                        )}
+                        {isHost && currentRound === 3 && story.length >= players.length * 3 && (
+                          <button
+                            type="button"
+                            onClick={endGame}
+                            className="flex-1 min-w-[200px] bg-green-600 text-white py-4 rounded-xl font-bold hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-green-300 transition"
+                            aria-label="End the game and view final story"
+                          >
+                            End Game
+                          </button>
+                        )}
+                      </div>
+                    </form>
+                  </div>
+                </main>
+              </div>
+            );
+          }
+
+          if (gameState === 'debrief') {
+            return (
+              <div className="min-h-screen bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400 p-4">
+                <main className="max-w-4xl mx-auto">
+                  <div className="bg-white rounded-3xl shadow-2xl p-8">
+                    <header className="text-center mb-8">
+                      <h1 className="text-4xl font-bold text-gray-800 mb-2">🎉 Story Complete! 🎉</h1>
+                      <p className="text-xl text-gray-600">Your team created something amazing!</p>
+                    </header>
+
+                    <section className="bg-gray-50 rounded-xl p-6 mb-8 max-h-96 overflow-y-auto" aria-labelledby="complete-story-heading">
+                      <h2 id="complete-story-heading" className="text-2xl font-bold text-gray-800 mb-4">The Complete Story</h2>
+                      <div className="bg-white p-6 rounded-lg shadow">
+                        <p className="text-gray-800 leading-relaxed text-lg">
+                          {story.map((entry, idx) => (
+                            <span key={idx}>
+                              {entry.text}
+                              {idx < story.length - 1 ? ' ' : ''}
+                            </span>
+                          ))}
+                        </p>
+                      </div>
+                    </section>
+
+                    <section className="bg-purple-100 rounded-xl p-6 mb-6" aria-labelledby="reflection-heading">
+                      <h2 id="reflection-heading" className="text-xl font-bold text-purple-800 mb-4">Reflection Questions</h2>
+                      <ul className="space-y-3 text-gray-700">
+                        <li className="flex items-start">
+                          <span className="text-purple-600 mr-2" aria-hidden="true">•</span>
+                          <span>What part of the story surprised you the most?</span>
+                        </li>
+                        <li className="flex items-start">
+                          <span className="text-purple-600 mr-2" aria-hidden="true">•</span>
+                          <span>How did it feel to build on someone else's idea?</span>
+                        </li>
+                        <li className="flex items-start">
+                          <span className="text-purple-600 mr-2" aria-hidden="true">•</span>
+                          <span>What made it easier or harder to keep the story coherent?</span>
+                        </li>
+                        <li className="flex items-start">
+                          <span className="text-purple-600 mr-2" aria-hidden="true">•</span>
+                          <span>How does this relate to teamwork and adaptability in real work scenarios?</span>
+                        </li>
+                      </ul>
+                    </section>
+
+                    <button
+                      onClick={() => window.location.reload()}
+                      className="w-full bg-purple-600 text-white py-4 rounded-xl font-bold text-lg hover:bg-purple-700 focus:outline-none focus:ring-4 focus:ring-purple-300 transition"
+                      aria-label="Start a new game"
+                    >
+                      Play Again
+                    </button>
+                  </div>
+                </main>
+              </div>
+            );
+          }
+        };
+
+        ReactDOM.render(<TeamProvGame />, document.getElementById('root'));
+    </script>
+</body>
+</html>
